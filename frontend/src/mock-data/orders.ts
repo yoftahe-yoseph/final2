@@ -60,7 +60,7 @@ export const mockAuctions: Auction[] = [
     id: 'AUC-001',
     productId: '7',
     productName: 'Rare Antique Basket',
-    productImage: 'https://images.unsplash.com/photo-1523293182086-7651a899d37f?w=500',
+    productImage: '/artisan-products/artisan-product-07.jpg',
     artisanId: 'a1',
     artisanName: 'Fatima Ahmed',
     startingBid: 2000,

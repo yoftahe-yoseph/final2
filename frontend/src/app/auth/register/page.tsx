@@ -35,11 +35,10 @@ export default function RegisterPage() {
     }
 
     try {
-      const res = await fetch('http://localhost/api/controllers/auth.php', {
+      const res = await fetch('http://localhost:8000/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          action: 'register',
           name: formData.name,
           email: formData.email,
           password: formData.password,
@@ -52,6 +51,7 @@ export default function RegisterPage() {
       const data = await res.json();
       
       if (data.success) {
+        localStorage.setItem('currentUser', JSON.stringify(data.user));
         if (formData.role === 'artisan') {
           alert('Registration successful! Your account is pending admin verification.');
           router.push('/artisan');

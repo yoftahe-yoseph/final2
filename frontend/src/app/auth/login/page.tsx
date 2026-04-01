@@ -26,11 +26,10 @@ export default function LoginPage() {
     }
 
     try {
-      const res = await fetch('http://localhost/api/controllers/auth.php', {
+      const res = await fetch('http://localhost:8000/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          action: 'login',
           email,
           password,
         }),
@@ -40,6 +39,7 @@ export default function LoginPage() {
       
       if (data.success) {
         const user = data.user;
+        localStorage.setItem('currentUser', JSON.stringify(user));
         if (user.role === 'artisan') {
           router.push('/artisan');
         } else if (user.role === 'admin') {

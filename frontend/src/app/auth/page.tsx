@@ -13,11 +13,10 @@ export default function AuthPage() {
     e.preventDefault();
     
     try {
-      const res = await fetch('http://localhost/api/controllers/auth.php', {
+      const res = await fetch('http://localhost:8000/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          action: 'login',
           email: loginData.email,
           password: loginData.password,
         }),
@@ -44,11 +43,10 @@ export default function AuthPage() {
     }
     
     try {
-      const res = await fetch('http://localhost/api/controllers/auth.php', {
+      const res = await fetch('http://localhost:8000/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          action: 'register',
           name: signupData.name,
           email: signupData.email,
           password: signupData.password,
@@ -59,12 +57,24 @@ export default function AuthPage() {
       const data = await res.json();
       
       if (data.success) {
-        localStorage.setItem('currentUser', JSON.stringify({ id: data.user.id, name: data.user.name, email: data.user.email, role: data.user.role }));
+        localStorage.setItem('currentUser', JSON.stringify({ 
+          id: data.user.id, 
+          name: data.user.name, 
+          email: data.user.email, 
+          role: data.user.role 
+        }));
         router.push(signupData.role === 'artisan' ? '/artisan' : '/buyer');
       } else {
-        alert(data.error || 'Registration failed');
+        if (data.messages) {
+          // Handle validation errors
+          const errorMessages = Object.values(data.messages).flat().join(', ');
+          alert('Registration failed: ' + errorMessages);
+        } else {
+          alert(data.error || 'Registration failed');
+        }
       }
     } catch (error) {
+      console.error('Registration error:', error);
       alert('Registration failed. Please try again.');
     }
   };
@@ -75,10 +85,9 @@ export default function AuthPage() {
         
         {/* LEFT PANEL - Image */}
         <div
-          className={`w-[260px] flex-shrink-0 bg-cover bg-center transition-all duration-700 ${
+          className={`w-[260px] flex-shrink-0 bg-gradient-to-br from-harar-sand via-harar-cream to-harar-clay transition-all duration-700 ${
             isSignup ? 'order-2' : 'order-1'
           }`}
-          style={{ backgroundImage: "url('/istockphoto-1459429078-612x612.jpg')" }}
         >
           <div className="w-full h-full bg-harar-brown/60 flex flex-col items-center justify-center text-white text-center px-4">
             {!isSignup ? (

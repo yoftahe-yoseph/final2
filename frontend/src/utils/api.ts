@@ -85,6 +85,26 @@ export const api = {
     return res.json();
   },
 
+  initiateMpesaPayment: async (data: {
+    phone_number: string;
+    amount: number;
+    order_id?: number;
+    account_reference?: string;
+    transaction_desc?: string;
+  }) => {
+    const res = await fetch(`${API_URL}/payments/mpesa/stk-push`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    return res.json();
+  },
+
+  getMpesaTransactionStatus: async (transactionId: number) => {
+    const res = await fetch(`${API_URL}/payments/mpesa/transactions/${transactionId}`);
+    return res.json();
+  },
+
   // Profile
   getProfile: async (user_id: number) => {
     const res = await fetch(`${API_URL}/profile?user_id=${user_id}`);

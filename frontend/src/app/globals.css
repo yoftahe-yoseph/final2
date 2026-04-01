@@ -10,7 +10,7 @@
 
 @layer components {
   .btn-primary {
-    @apply bg-harar-gold hover:bg-harar-rust text-white font-semibold py-2 px-6 rounded-2xl transition-all duration-300 shadow-lg hover:shadow-xl hover:scale-105;
+    @apply bg-harar-accent hover:bg-harar-accent-dark text-white font-semibold py-2 px-6 rounded-2xl transition-all duration-300 shadow-lg hover:shadow-xl hover:scale-105;
   }
   
   .btn-secondary {
@@ -18,14 +18,62 @@
   }
   
   .card {
-    @apply bg-white rounded-2xl shadow-lg p-6 transition-all duration-300 hover:shadow-2xl;
+    @apply bg-white rounded-2xl shadow-lg p-6 border border-harar-accent/20 transition-all duration-300 hover:shadow-2xl hover:border-harar-accent/40;
   }
   
   .input-field {
-    @apply w-full px-4 py-3 border-2 border-harar-sand rounded-xl focus:border-harar-gold focus:outline-none transition-colors duration-200;
+    @apply w-full px-4 py-3 border-2 border-harar-sand rounded-xl focus:border-harar-accent focus:outline-none transition-colors duration-200;
   }
   
   .metric-card {
-    @apply bg-gradient-to-br from-white to-harar-cream rounded-2xl p-6 shadow-lg border border-harar-sand;
+    @apply bg-gradient-to-br from-white via-harar-cream to-orange-50 rounded-2xl p-6 shadow-lg border border-harar-accent/25;
+  }
+
+  .dashboard-sidebar {
+    @apply bg-white/90 backdrop-blur-sm border-r border-harar-accent/20 shadow-lg;
+  }
+
+  .dashboard-nav-item {
+    @apply w-full flex items-center gap-3 px-4 py-3 rounded-xl mb-2 text-harar-brown transition-all hover:bg-harar-accent/10 hover:text-harar-accent;
+  }
+
+  .dashboard-nav-item-compact {
+    @apply w-full flex items-center gap-2 px-3 py-2 rounded-lg mb-1 text-sm text-harar-brown transition-all hover:bg-harar-accent/10 hover:text-harar-accent;
+  }
+
+  .dashboard-nav-item-active {
+    @apply bg-harar-accent text-white shadow-md hover:bg-harar-accent;
+  }
+
+  .dashboard-sidebar-link {
+    @apply flex items-center gap-3 px-4 py-3 text-harar-brown rounded-xl transition-all hover:bg-harar-accent/10 hover:text-harar-accent;
+  }
+
+  .dashboard-table-head {
+    @apply border-b border-harar-accent/20;
+  }
+
+  .dashboard-table-row {
+    @apply border-b border-harar-accent/15 hover:bg-harar-accent/5;
+  }
+
+  .dashboard-action-btn {
+    @apply flex items-center gap-1 px-3 py-1 text-xs font-semibold bg-harar-accent/15 text-harar-accent rounded-lg hover:bg-harar-accent/25 transition;
+  }
+
+  .dashboard-icon-btn {
+    @apply p-2 rounded-lg transition hover:bg-harar-accent/10;
+  }
+
+  .dashboard-outline-btn {
+    @apply px-6 py-3 border-2 border-harar-accent/30 rounded-xl text-harar-brown font-semibold hover:bg-harar-accent/10 transition;
+  }
+
+  .dashboard-modal-header {
+    @apply sticky top-0 bg-white border-b border-harar-accent/20 px-6 py-4 flex items-center justify-between;
+  }
+
+  .dashboard-highlight {
+    @apply bg-harar-accent/10 rounded-xl p-4;
   }
 }

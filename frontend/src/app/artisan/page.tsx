@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { DollarSign, ShoppingCart, Package, TrendingUp, Plus, Edit, Trash2, ToggleLeft, ToggleRight, LogOut, Home, X, Upload, Image as ImageIcon, Users, Eye } from 'lucide-react';
+import { DollarSign, ShoppingCart, Package, TrendingUp, Plus, Edit, Trash2, ToggleLeft, ToggleRight, LogOut, Home, X, Upload, Image as ImageIcon, Users, Eye, ShieldCheck, Clock3, ShieldX } from 'lucide-react';
 import Link from 'next/link';
 import MetricCard from '@/components/ui/MetricCard';
 import { CategoryPieChart, SalesBarChart, RevenueLineChart } from '@/charts/Charts';
@@ -12,7 +12,7 @@ import { formatCurrency, getStatusColor } from '@/utils/helpers';
 import { OrdersSection } from './orders-section';
 
 export default function ArtisanDashboard() {
-  const [activeTab, setActiveTab] = useState<'overview' | 'products' | 'orders' | 'auctions'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'products' | 'orders' | 'auctions' | 'profile' | 'analytics'>('overview');
   const [showAddProductModal, setShowAddProductModal] = useState(false);
   const [showEditProductModal, setShowEditProductModal] = useState(false);
   const [editingProduct, setEditingProduct] = useState<any>(null);
@@ -20,6 +20,7 @@ export default function ArtisanDashboard() {
   const [showEditProfileModal, setShowEditProfileModal] = useState(false);
   const { products, addProduct, updateProduct } = useProducts();
   const [userName, setUserName] = useState('Artisan User');
+  const [currentUserId, setCurrentUserId] = useState<number | null>(null);
   const [analytics, setAnalytics] = useState<any>(null);
   const [artisanOrders, setArtisanOrders] = useState<any[]>([]);
   const [newProduct, setNewProduct] = useState({
@@ -43,12 +44,55 @@ export default function ArtisanDashboard() {
     bio: '',
     location: '',
     skill: '',
+    skills: '',
     national_id: '',
     national_id_photo: '',
   });
-  
-  // Mock user - replace with actual auth
-  const isVerified = true; // Get from auth context
+  const [verificationStatus, setVerificationStatus] = useState<'pending' | 'verified' | 'rejected'>('pending');
+  const [profileCompleted, setProfileCompleted] = useState(false);
+  const [profileLoaded, setProfileLoaded] = useState(false);
+
+  const canSell = profileCompleted && verificationStatus === 'verified';
+
+  const normalizeProfile = (raw: any) => {
+    return {
+      name: raw?.name || '',
+      email: raw?.email || '',
+      phone: raw?.phone || '',
+      bio: raw?.bio || '',
+      location: raw?.location || '',
+      skill: raw?.skill || raw?.skills || '',
+      skills: raw?.skills || raw?.skill || '',
+      national_id: raw?.national_id || '',
+      national_id_photo: raw?.national_id_photo || '',
+    };
+  };
+
+  const normalizeArtisanOrder = (order: any) => {
+    const products = Array.isArray(order?.products)
+      ? order.products
+      : Array.isArray(order?.items)
+        ? order.items.map((item: any) => ({
+            name: item?.name || item?.product_name || 'Product',
+            quantity: Number(item?.quantity || 0),
+            price: Number(item?.price || 0),
+          }))
+        : [];
+
+    return {
+      ...order,
+      order_number: order?.order_number || `#${order?.id}`,
+      buyerName: order?.buyerName || order?.buyer_name || 'Unknown Buyer',
+      buyerEmail: order?.buyerEmail || order?.buyer_email || '',
+      buyerPhone: order?.buyerPhone || order?.buyer_phone || '',
+      buyerAddress: order?.buyerAddress || order?.buyer_address || '',
+      status: String(order?.status || 'pending').toLowerCase(),
+      paymentStatus: String(order?.paymentStatus || order?.payment_status || 'pending').toLowerCase(),
+      total: Number(order?.total || 0),
+      products,
+      created_at: order?.created_at,
+    };
+  };
 
   useEffect(() => {
     const currentUser = JSON.parse(localStorage.getItem('currentUser') || '{}');
@@ -56,6 +100,7 @@ export default function ArtisanDashboard() {
       setUserName(currentUser.name);
     }
     if (currentUser.id) {
+      setCurrentUserId(Number(currentUser.id));
       fetch(`http://localhost:8000/api/analytics?user_id=${currentUser.id}&role=artisan`)
         .then(res => res.json())
         .then(data => setAnalytics(data))
@@ -63,41 +108,52 @@ export default function ArtisanDashboard() {
       fetch(`http://localhost:8000/api/profile?user_id=${currentUser.id}`)
         .then(res => res.json())
         .then(data => {
-          if (data.success && data.profile) {
-            setProfile(data.profile);
+          const profilePayload = data?.profile || data?.data || null;
+          if (data.success && profilePayload) {
+            setProfile(normalizeProfile(profilePayload));
+            setVerificationStatus(data.verification_status || profilePayload.verification_status || 'pending');
+            setProfileCompleted(Boolean(data.profile_completed ?? profilePayload.profile_completed));
           }
         })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => setProfileLoaded(true));
       fetch(`http://localhost:8000/api/orders?artisan_id=${currentUser.id}`)
         .then(res => res.json())
         .then(data => {
           if (Array.isArray(data)) {
-            setArtisanOrders(data);
+            setArtisanOrders(data.map(normalizeArtisanOrder));
           }
         })
         .catch(() => {});
+    } else {
+      setProfileLoaded(true);
     }
   }, []);
 
-  if (!isVerified) {
-    return (
-      <div className="min-h-screen bg-harar-cream flex items-center justify-center">
-        <div className="card max-w-md text-center">
-          <Package className="h-24 w-24 text-harar-brown/30 mx-auto mb-4" />
-          <h2 className="text-2xl font-bold text-harar-brown mb-2">Account Pending Verification</h2>
-          <p className="text-harar-brown/70 mb-6">Your artisan account is awaiting admin approval. You'll be notified once verified.</p>
-          <Link href="/" className="btn-primary">Back to Home</Link>
-        </div>
-      </div>
-    );
-  }
+  const verificationBadge = verificationStatus === 'verified'
+    ? { label: 'Verified', classes: 'bg-emerald-100 text-emerald-700 border border-emerald-200', icon: ShieldCheck }
+    : verificationStatus === 'rejected'
+      ? { label: 'Rejected', classes: 'bg-rose-100 text-rose-700 border border-rose-200', icon: ShieldX }
+      : { label: 'Pending', classes: 'bg-amber-100 text-amber-700 border border-amber-200', icon: Clock3 };
 
-  const artisanProducts = products.filter(p => (p as any).artisanId === 1 || (p as any).artisan_id === 1);
+  const resolveMediaUrl = (value?: string) => {
+    if (!value) return '';
+    if (value.startsWith('http://') || value.startsWith('https://') || value.startsWith('data:')) {
+      return value;
+    }
+
+    return `http://localhost:8000${value.startsWith('/') ? '' : '/'}${value}`;
+  };
+
+  const artisanProducts = products.filter((p) => {
+    const productArtisanId = Number((p as any).artisanId ?? (p as any).artisan_id ?? 0);
+    return currentUserId !== null && productArtisanId === currentUserId;
+  });
 
   return (
     <div className="min-h-screen bg-harar-cream">
       {/* Sidebar */}
-      <div className="fixed left-0 top-0 h-full w-64 bg-transparent shadow-lg z-50">
+      <div className="fixed left-0 top-0 h-full w-64 dashboard-sidebar z-50">
         <div className="p-6">
           <h2 className="text-2xl font-bold text-harar-brown mb-2">Artisan Portal</h2>
           <p className="text-sm text-harar-brown/60">{userName}</p>
@@ -109,15 +165,12 @@ export default function ArtisanDashboard() {
             { id: 'products', label: 'Products', icon: Package },
             { id: 'orders', label: 'Orders', icon: ShoppingCart },
             { id: 'auctions', label: 'Auctions', icon: TrendingUp },
+            { id: 'analytics', label: 'Analytics', icon: DollarSign },
           ].map((item) => (
             <button
               key={item.id}
               onClick={() => setActiveTab(item.id as any)}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl mb-2 transition-all ${
-                activeTab === item.id
-                  ? 'bg-harar-gold text-white'
-                  : 'text-harar-brown hover:bg-harar-sand'
-              }`}
+              className={`dashboard-nav-item ${activeTab === item.id ? 'dashboard-nav-item-active' : ''}`}
             >
               <item.icon className="h-5 w-5" />
               {item.label}
@@ -133,9 +186,9 @@ export default function ArtisanDashboard() {
           <div className="relative">
             <button
               onClick={() => setShowProfileDropdown(!showProfileDropdown)}
-              className="flex items-center gap-3 px-4 py-2 rounded-lg hover:bg-harar-sand transition"
+              className="flex items-center gap-3 px-4 py-2 rounded-lg hover:bg-harar-accent/10 transition"
             >
-              <div className="w-10 h-10 rounded-full bg-harar-gold flex items-center justify-center text-white font-bold">
+              <div className="w-10 h-10 rounded-full bg-harar-accent flex items-center justify-center text-white font-bold">
                 {userName.charAt(0).toUpperCase()}
               </div>
               <span className="text-harar-brown font-medium">{userName}</span>
@@ -148,21 +201,21 @@ export default function ArtisanDashboard() {
                   initial={{ opacity: 0, y: -10 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -10 }}
-                  className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg z-40 border border-harar-sand"
+                  className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg z-40 border border-harar-accent/20"
                 >
                   <button
                     onClick={() => {
                       setActiveTab('profile');
                       setShowProfileDropdown(false);
                     }}
-                    className="w-full text-left px-4 py-3 text-harar-brown hover:bg-harar-sand transition flex items-center gap-2"
+                    className="w-full text-left px-4 py-3 text-harar-brown hover:bg-harar-accent/10 hover:text-harar-accent transition flex items-center gap-2"
                   >
                     <Users className="h-4 w-4" />
                     View Profile
                   </button>
                   <Link
                     href="/"
-                    className="w-full text-left px-4 py-3 text-harar-brown hover:bg-harar-sand transition flex items-center gap-2 border-t border-harar-sand"
+                    className="w-full text-left px-4 py-3 text-harar-brown hover:bg-harar-accent/10 hover:text-harar-accent transition flex items-center gap-2 border-t border-harar-accent/20"
                   >
                     <LogOut className="h-4 w-4" />
                     Logout
@@ -174,6 +227,36 @@ export default function ArtisanDashboard() {
         </div>
 
         <div className="max-w-7xl mx-auto">
+          {profileLoaded && (
+            <div className="mb-6 card">
+              <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <div>
+                  <h3 className="text-lg font-semibold text-harar-brown">Verification Workflow</h3>
+                  <p className="text-harar-brown/70 text-sm">
+                    Complete profile details with national ID photo, then wait for admin verification to start selling.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold ${verificationBadge.classes}`}>
+                    <verificationBadge.icon className="h-3.5 w-3.5" />
+                    {verificationBadge.label}
+                  </span>
+                  <span className={`px-3 py-1.5 rounded-full text-xs font-semibold ${profileCompleted ? 'bg-sky-100 text-sky-700 border border-sky-200' : 'bg-gray-100 text-gray-700 border border-gray-200'}`}>
+                    {profileCompleted ? 'Profile Completed' : 'Profile Incomplete'}
+                  </span>
+                  {!canSell && (
+                    <button
+                      onClick={() => setActiveTab('profile')}
+                      className="px-4 py-2 rounded-lg text-sm font-semibold bg-harar-accent text-white hover:bg-harar-accent-dark transition"
+                    >
+                      Complete Profile
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Overview Tab */}
           {activeTab === 'overview' && (
             <motion.div
@@ -232,6 +315,17 @@ export default function ArtisanDashboard() {
               animate={{ opacity: 1 }}
               transition={{ duration: 0.5 }}
             >
+              {!canSell ? (
+                <div className="card text-center py-12">
+                  <Clock3 className="h-20 w-20 text-amber-500 mx-auto mb-4" />
+                  <h2 className="text-2xl font-bold text-harar-brown mb-2">Selling Locked</h2>
+                  <p className="text-harar-brown/70 mb-6">
+                    You need a completed profile and verified status before posting products.
+                  </p>
+                  <button onClick={() => setActiveTab('profile')} className="btn-primary">Go to Profile</button>
+                </div>
+              ) : (
+              <>
               <div className="flex justify-between items-center mb-8">
                 <h1 className="text-3xl font-bold text-harar-brown">Product Management</h1>
                 <button 
@@ -247,7 +341,7 @@ export default function ArtisanDashboard() {
                 <div className="overflow-x-auto">
                   <table className="w-full">
                     <thead>
-                      <tr className="border-b border-harar-sand">
+                      <tr className="dashboard-table-head">
                         <th className="text-left py-4 px-4 text-harar-brown font-semibold">Product</th>
                         <th className="text-left py-4 px-4 text-harar-brown font-semibold">Category</th>
                         <th className="text-left py-4 px-4 text-harar-brown font-semibold">Price</th>
@@ -258,7 +352,7 @@ export default function ArtisanDashboard() {
                     </thead>
                     <tbody>
                       {artisanProducts.map((product) => (
-                        <tr key={product.id} className="border-b border-harar-sand/50 hover:bg-harar-sand/20">
+                        <tr key={product.id} className="dashboard-table-row">
                           <td className="py-4 px-4">
                             <div className="flex items-center gap-3">
                               <img src={product.images[0]} alt={product.name} className="w-12 h-12 rounded-lg object-cover" />
@@ -284,7 +378,7 @@ export default function ArtisanDashboard() {
                                   setEditingProduct(product);
                                   setShowEditProductModal(true);
                                 }}
-                                className="flex items-center gap-1 px-3 py-1 text-xs font-semibold bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 transition"
+                                className="dashboard-action-btn"
                               >
                                 <Edit className="h-3 w-3" />
                                 Edit
@@ -325,6 +419,8 @@ export default function ArtisanDashboard() {
                   </table>
                 </div>
               </div>
+              </>
+              )}
             </motion.div>
           )}
 
@@ -363,6 +459,53 @@ export default function ArtisanDashboard() {
                     <SalesBarChart data={Array.isArray(analytics?.monthlySales) ? analytics.monthlySales.map((m: any) => ({ month: m.month, sales: parseFloat(m.sales) })) : []} />
                   </div>
                 </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="card">
+                    <h3 className="text-xl font-semibold text-harar-brown mb-4">Best-Selling Products</h3>
+                    {Array.isArray(analytics?.bestSellingProducts) && analytics.bestSellingProducts.length > 0 ? (
+                      <div className="space-y-3">
+                        {analytics.bestSellingProducts.map((product: any, index: number) => (
+                          <div key={`${product.product_id}-${index}`} className="flex items-center justify-between rounded-lg bg-harar-accent/5 px-3 py-2">
+                            <div>
+                              <p className="font-semibold text-harar-brown">{product.product_name}</p>
+                              <p className="text-xs text-harar-brown/70">Units sold: {Number(product.units_sold || 0)}</p>
+                            </div>
+                            <p className="text-sm font-semibold text-harar-accent">{formatCurrency(Number(product.revenue || 0))}</p>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-sm text-harar-brown/70">No sales data available yet.</p>
+                    )}
+                  </div>
+
+                  <div className="card">
+                    <h3 className="text-xl font-semibold text-harar-brown mb-4">Customer Feedback</h3>
+                    <div className="mb-4 flex items-center gap-6">
+                      <div>
+                        <p className="text-xs text-harar-brown/70 uppercase tracking-wide">Average Rating</p>
+                        <p className="text-2xl font-bold text-harar-accent">{Number(analytics?.customerFeedback?.averageRating || 0).toFixed(1)}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-harar-brown/70 uppercase tracking-wide">Total Reviews</p>
+                        <p className="text-2xl font-bold text-harar-brown">{Number(analytics?.customerFeedback?.totalReviews || 0)}</p>
+                      </div>
+                    </div>
+                    {Array.isArray(analytics?.customerFeedback?.topRatedProducts) && analytics.customerFeedback.topRatedProducts.length > 0 ? (
+                      <div className="space-y-3">
+                        {analytics.customerFeedback.topRatedProducts.map((product: any, index: number) => (
+                          <div key={`${product.product_id}-${index}`} className="flex items-center justify-between rounded-lg bg-harar-accent/5 px-3 py-2">
+                            <p className="font-semibold text-harar-brown">{product.product_name}</p>
+                            <p className="text-sm text-harar-brown/80">{Number(product.rating || 0).toFixed(1)} ({Number(product.reviews || 0)})</p>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-sm text-harar-brown/70">No feedback data available yet.</p>
+                    )}
+                  </div>
+                </div>
               </div>
             </motion.div>
           )}
@@ -370,6 +513,17 @@ export default function ArtisanDashboard() {
           {/* Auctions Tab */}
           {activeTab === 'auctions' && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+              {!canSell ? (
+                <div className="card text-center py-12">
+                  <ShieldX className="h-20 w-20 text-rose-500 mx-auto mb-4" />
+                  <h2 className="text-2xl font-bold text-harar-brown mb-2">Auction Requests Locked</h2>
+                  <p className="text-harar-brown/70 mb-6">
+                    Complete your profile and get verified before requesting auctions.
+                  </p>
+                  <button onClick={() => setActiveTab('profile')} className="btn-primary">Update Profile</button>
+                </div>
+              ) : (
+              <>
               <h1 className="text-3xl font-bold text-harar-brown mb-8">Request Auction</h1>
 
               <div className="card max-w-2xl">
@@ -436,6 +590,8 @@ export default function ArtisanDashboard() {
                   <button type="submit" className="btn-primary w-full">Submit Auction Request</button>
                 </form>
               </div>
+              </>
+              )}
             </motion.div>
           )}
 
@@ -468,7 +624,7 @@ export default function ArtisanDashboard() {
 
                   <div>
                     <label className="block text-sm font-semibold text-harar-brown mb-2">Skills</label>
-                    <p className="text-lg text-harar-brown">{profile.skill || 'Not provided'}</p>
+                    <p className="text-lg text-harar-brown">{profile.skills || profile.skill || 'Not provided'}</p>
                   </div>
 
                   <div>
@@ -484,7 +640,7 @@ export default function ArtisanDashboard() {
                   {profile.national_id_photo && (
                     <div>
                       <label className="block text-sm font-semibold text-harar-brown mb-2">National ID Photo</label>
-                      <img src={profile.national_id_photo} alt="National ID" className="w-full max-w-md rounded-lg" />
+                      <img src={resolveMediaUrl(profile.national_id_photo)} alt="National ID" className="w-full max-w-md rounded-lg" />
                     </div>
                   )}
 
@@ -523,11 +679,11 @@ export default function ArtisanDashboard() {
             >
               <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
                 {/* Modal Header */}
-                <div className="sticky top-0 bg-white border-b border-harar-sand px-6 py-4 flex items-center justify-between">
+                <div className="dashboard-modal-header">
                   <h2 className="text-2xl font-bold text-harar-brown">Add New Product</h2>
                   <button
                     onClick={() => setShowAddProductModal(false)}
-                    className="p-2 hover:bg-harar-sand rounded-lg transition"
+                    className="dashboard-icon-btn"
                   >
                     <X className="h-6 w-6 text-harar-brown" />
                   </button>
@@ -632,7 +788,7 @@ export default function ArtisanDashboard() {
                       <label className="block text-sm font-semibold text-harar-brown mb-2">
                         Product Images *
                       </label>
-                      <div className="border-2 border-dashed border-harar-sand rounded-xl p-8 text-center hover:border-harar-gold transition cursor-pointer">
+                      <div className="border-2 border-dashed border-harar-accent/35 rounded-xl p-8 text-center hover:border-harar-accent transition cursor-pointer">
                         <Upload className="h-12 w-12 text-harar-brown/40 mx-auto mb-4" />
                         <p className="text-harar-brown/70 mb-2">Click to upload or drag and drop</p>
                         <p className="text-sm text-harar-brown/50">PNG, JPG, WEBP up to 5MB</p>
@@ -685,13 +841,13 @@ export default function ArtisanDashboard() {
 
                     {/* Price Preview */}
                     {newProduct.price && (
-                      <div className="bg-harar-sand/30 rounded-xl p-4">
+                      <div className="bg-harar-accent/10 rounded-xl p-4">
                         <div className="flex items-center justify-between">
                           <span className="text-harar-brown/70">Final Price:</span>
                           <div className="text-right">
                             {newProduct.discount ? (
                               <>
-                                <span className="text-2xl font-bold text-harar-gold">
+                                <span className="text-2xl font-bold text-harar-accent">
                                   {formatCurrency(
                                     parseFloat(newProduct.price) -
                                     (parseFloat(newProduct.price) * parseFloat(newProduct.discount || '0')) / 100
@@ -702,7 +858,7 @@ export default function ArtisanDashboard() {
                                 </span>
                               </>
                             ) : (
-                              <span className="text-2xl font-bold text-harar-gold">
+                              <span className="text-2xl font-bold text-harar-accent">
                                 {formatCurrency(parseFloat(newProduct.price))}
                               </span>
                             )}
@@ -728,7 +884,7 @@ export default function ArtisanDashboard() {
                           });
                           setImagePreview([]);
                         }}
-                        className="flex-1 px-6 py-3 border-2 border-harar-sand rounded-xl text-harar-brown font-semibold hover:bg-harar-sand transition"
+                        className="flex-1 dashboard-outline-btn"
                       >
                         Cancel
                       </button>
@@ -802,11 +958,11 @@ export default function ArtisanDashboard() {
               className="fixed inset-0 z-50 flex items-center justify-center p-4"
             >
               <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
-                <div className="sticky top-0 bg-white border-b border-harar-sand px-6 py-4 flex items-center justify-between">
+                <div className="dashboard-modal-header">
                   <h2 className="text-2xl font-bold text-harar-brown">Edit Product</h2>
                   <button
                     onClick={() => setShowEditProductModal(false)}
-                    className="p-2 hover:bg-harar-sand rounded-lg transition"
+                    className="dashboard-icon-btn"
                   >
                     <X className="h-6 w-6 text-harar-brown" />
                   </button>
@@ -887,7 +1043,7 @@ export default function ArtisanDashboard() {
                       <button
                         type="button"
                         onClick={() => setShowEditProductModal(false)}
-                        className="flex-1 px-6 py-3 border-2 border-harar-sand rounded-xl text-harar-brown font-semibold hover:bg-harar-sand transition"
+                        className="flex-1 dashboard-outline-btn"
                       >
                         Cancel
                       </button>
@@ -929,11 +1085,11 @@ export default function ArtisanDashboard() {
               className="fixed inset-0 z-50 flex items-center justify-center p-4"
             >
               <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-                <div className="sticky top-0 bg-white border-b border-harar-sand px-6 py-4 flex items-center justify-between">
+                <div className="dashboard-modal-header">
                   <h2 className="text-2xl font-bold text-harar-brown">Update Profile</h2>
                   <button
                     onClick={() => setShowEditProfileModal(false)}
-                    className="p-2 hover:bg-harar-sand rounded-lg transition"
+                    className="dashboard-icon-btn"
                   >
                     <X className="h-6 w-6 text-harar-brown" />
                   </button>
@@ -985,8 +1141,8 @@ export default function ArtisanDashboard() {
                       <label className="block text-sm font-semibold text-harar-brown mb-2">Skills</label>
                       <input
                         type="text"
-                        value={profile.skill}
-                        onChange={(e) => setProfile({ ...profile, skill: e.target.value })}
+                        value={profile.skills || profile.skill}
+                        onChange={(e) => setProfile({ ...profile, skills: e.target.value, skill: e.target.value })}
                         className="input-field"
                         placeholder="e.g., Basket Weaving, Pottery"
                       />
@@ -1015,7 +1171,7 @@ export default function ArtisanDashboard() {
 
                     <div>
                       <label className="block text-sm font-semibold text-harar-brown mb-2">National ID Photo</label>
-                      <div className="border-2 border-dashed border-harar-sand rounded-xl p-8 text-center">
+                      <div className="border-2 border-dashed border-harar-accent/35 rounded-xl p-8 text-center">
                         <Upload className="h-12 w-12 text-harar-brown/40 mx-auto mb-4" />
                         <p className="text-harar-brown/70 mb-2">Upload your National ID photo</p>
                         <input
@@ -1040,7 +1196,7 @@ export default function ArtisanDashboard() {
                       </div>
                       {profile.national_id_photo && (
                         <div className="mt-4">
-                          <img src={profile.national_id_photo} alt="National ID" className="w-full max-w-md rounded-lg" />
+                          <img src={resolveMediaUrl(profile.national_id_photo)} alt="National ID" className="w-full max-w-md rounded-lg" />
                         </div>
                       )}
                     </div>
@@ -1049,7 +1205,7 @@ export default function ArtisanDashboard() {
                       <button
                         type="button"
                         onClick={() => setShowEditProfileModal(false)}
-                        className="flex-1 px-6 py-3 border-2 border-harar-sand rounded-xl text-harar-brown font-semibold hover:bg-harar-sand transition"
+                        className="flex-1 dashboard-outline-btn"
                       >
                         Cancel
                       </button>
@@ -1057,21 +1213,31 @@ export default function ArtisanDashboard() {
                         type="button"
                         onClick={async () => {
                           const currentUser = JSON.parse(localStorage.getItem('currentUser') || '{}');
+                          const userId = currentUser.id ?? currentUser.user_id ?? currentUser.user?.id;
+                          if (!userId) {
+                            alert('Please log in again so we can update your profile.');
+                            return;
+                          }
                           try {
                             const res = await fetch('http://localhost:8000/api/profile', {
                               method: 'PUT',
                               headers: { 'Content-Type': 'application/json' },
-                              body: JSON.stringify({ ...profile, user_id: currentUser.id || 1 }),
+                              body: JSON.stringify({ ...profile, skills: profile.skills || profile.skill, user_id: userId }),
                             });
                             const data = await res.json();
                             if (data.success) {
                               alert('Profile updated successfully!');
                               setShowEditProfileModal(false);
-                              fetch(`http://localhost:8000/api/profile?user_id=${currentUser.id}`)
+                              setVerificationStatus(data.verification_status || 'pending');
+                              setProfileCompleted(Boolean(data.profile_completed));
+                              fetch(`http://localhost:8000/api/profile?user_id=${userId}`)
                                 .then(res => res.json())
                                 .then(data => {
-                                  if (data.success && data.profile) {
-                                    setProfile(data.profile);
+                                  const profilePayload = data?.profile || data?.data || null;
+                                  if (data.success && profilePayload) {
+                                    setProfile(normalizeProfile(profilePayload));
+                                    setVerificationStatus(data.verification_status || profilePayload.verification_status || 'pending');
+                                    setProfileCompleted(Boolean(data.profile_completed ?? profilePayload.profile_completed));
                                   }
                                 })
                                 .catch(() => {});

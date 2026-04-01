@@ -41,14 +41,7 @@ export default function AuctionPage() {
     <div className="min-h-screen">
       {/* Header with Background */}
       <div className="relative bg-gradient-to-br from-harar-sand via-harar-cream to-harar-clay pb-8">
-        <div className="absolute inset-0">
-          <img 
-            src="/istockphoto-1459429078-612x612.jpg" 
-            alt="Harar crafts" 
-            className="w-full h-full object-cover opacity-40"
-          />
-          <div className="absolute inset-0 bg-black/20"></div>
-        </div>
+        <div className="absolute inset-0 bg-gradient-to-br from-harar-sand/20 via-harar-cream/30 to-harar-clay/20"></div>
         
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
           <Link href="/" className="inline-flex items-center gap-2 text-white hover:text-harar-gold transition font-semibold drop-shadow-md">

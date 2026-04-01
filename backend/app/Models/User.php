@@ -23,6 +23,7 @@ class User extends Authenticatable
         'password',
         'role',
         'is_verified',
+        'verification_status',
         'is_active',
         'avatar',
         'bio',
@@ -31,6 +32,10 @@ class User extends Authenticatable
         'phone',
         'national_id',
         'national_id_photo',
+    ];
+
+    protected $appends = [
+        'profile_completed',
     ];
 
     /**
@@ -53,6 +58,21 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'is_verified' => 'boolean',
+            'is_active' => 'boolean',
         ];
+    }
+
+    public function getProfileCompletedAttribute(): bool
+    {
+        return $this->isProfileComplete();
+    }
+
+    public function isProfileComplete(): bool
+    {
+        return !empty($this->phone)
+            && !empty($this->location)
+            && !empty($this->national_id)
+            && !empty($this->national_id_photo);
     }
 }

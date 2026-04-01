@@ -1,65 +1,60 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Search, SlidersHorizontal, Star, Heart, MapPin, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { mockProducts } from '@/mock-data/products';
 import { formatCurrency, calculateDiscount } from '@/utils/helpers';
 import { useCart } from '@/contexts/CartContext';
+import { useProducts } from '@/contexts/ProductContext';
 
 export default function MarketplacePage() {
   const { addToCart } = useCart();
-  const [products, setProducts] = useState(mockProducts);
+  const { products } = useProducts();
+
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedArtisan, setSelectedArtisan] = useState<string>('all');
   const [selectedLocation, setSelectedLocation] = useState<string>('all');
-  const [priceRange, setPriceRange] = useState<[number, number]>([0, 2000]);
+  const [priceRange, setPriceRange] = useState<[number, number]>([0, 7000]);
   const [sortBy, setSortBy] = useState<string>('newest');
 
-  useEffect(() => {
-    fetch('http://localhost/api/controllers/products.php')
-      .then(res => res.json())
-      .then(data => {
-        if (Array.isArray(data)) {
-          const formatted = data.map((p: any) => ({
-            ...p,
-            id: 'db-' + p.id,
-            images: typeof p.images === 'string' ? JSON.parse(p.images) : p.images,
-            isActive: Boolean(p.is_active),
-          }));
-          setProducts([...mockProducts, ...formatted]);
-        }
-      })
-      .catch(() => setProducts(mockProducts));
-  }, []);
+  const activeProducts = products.filter((p) => p.isActive && p.stock > 0);
+  const maxPrice = Math.max(2000, ...activeProducts.map((p) => p.price));
+  const categories = ['all', ...new Set(activeProducts.map((p) => p.category))];
+  const artisans = ['all', ...new Set(activeProducts.map((p) => p.artisanName))];
+  const locations = ['all', ...new Set(activeProducts.map((p) => p.artisanLocation))];
 
-  const categories = ['all', 'Baskets', 'Pottery', 'Textiles', 'Leather Goods', 'Jewelry'];
-  const artisans = ['all', ...new Set(products.map(p => p.artisanName))];
-  const locations = ['all', ...new Set(products.map(p => p.artisanLocation))];
-
-  const filteredProducts = products
+  const filteredProducts = activeProducts
     .filter(p => selectedCategory === 'all' || p.category === selectedCategory)
     .filter(p => selectedArtisan === 'all' || p.artisanName === selectedArtisan)
     .filter(p => selectedLocation === 'all' || p.artisanLocation === selectedLocation)
     .filter(p => p.price >= priceRange[0] && p.price <= priceRange[1])
-    .filter(p => p.name.toLowerCase().includes(searchQuery.toLowerCase()));
+    .filter(p => {
+      const query = searchQuery.toLowerCase();
+      return (
+        p.name.toLowerCase().includes(query) ||
+        p.description.toLowerCase().includes(query) ||
+        p.artisanName.toLowerCase().includes(query) ||
+        p.artisanLocation.toLowerCase().includes(query)
+      );
+    });
+
+  const sortedProducts = [...filteredProducts].sort((a, b) => {
+    if (sortBy === 'price-low') return a.price - b.price;
+    if (sortBy === 'price-high') return b.price - a.price;
+    if (sortBy === 'rating') return b.rating - a.rating;
+    if (sortBy === 'popular') return b.reviews - a.reviews;
+    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+  });
 
   return (
     <div className="min-h-screen">
       {/* Header with Background */}
       <div className="relative bg-gradient-to-br from-harar-sand via-harar-cream to-harar-clay pb-8">
-        <div className="absolute inset-0">
-          <img 
-            src="/istockphoto-1459429078-612x612.jpg" 
-            alt="Harar crafts" 
-            className="w-full h-full object-cover opacity-40"
-          />
-          <div className="absolute inset-0 bg-black/20"></div>
-        </div>
+        <div className="absolute inset-0 bg-gradient-to-br from-harar-sand/20 via-harar-cream/30 to-harar-clay/20"></div>
         
         {/* Navigation */}
         <div className="relative z-10">
@@ -164,7 +159,7 @@ export default function MarketplacePage() {
                   <input
                     type="range"
                     min="0"
-                    max="2000"
+                    max={maxPrice}
                     value={priceRange[1]}
                     onChange={(e) => setPriceRange([0, parseInt(e.target.value)])}
                     className="w-full"
@@ -192,7 +187,7 @@ export default function MarketplacePage() {
             {/* Sort Bar */}
             <div className="flex items-center justify-between mb-6">
               <p className="text-harar-brown/70">
-                Showing <span className="font-semibold text-harar-brown">{filteredProducts.length}</span> products
+                Showing <span className="font-semibold text-harar-brown">{sortedProducts.length}</span> products
               </p>
               <select
                 value={sortBy}
@@ -209,7 +204,7 @@ export default function MarketplacePage() {
 
             {/* Products Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filteredProducts.map((product, index) => (
+              {sortedProducts.map((product, index) => (
                 <motion.div
                   key={product.id}
                   initial={{ opacity: 0, y: 20 }}
@@ -234,6 +229,7 @@ export default function MarketplacePage() {
                   </div>
 
                   <h3 className="text-lg font-semibold text-harar-brown mb-2 line-clamp-1">{product.name}</h3>
+                  <p className="text-sm text-harar-brown/70 mb-2 line-clamp-2 min-h-[40px]">{product.description}</p>
                   
                   <div className="flex items-center gap-2 mb-2">
                     <span className="text-sm text-harar-brown/70">{product.artisanName}</span>
@@ -276,13 +272,49 @@ export default function MarketplacePage() {
                       )}
                     </div>
                     <div className="flex gap-2">
-                      <button onClick={() => addToCart(product)} className="btn-secondary py-2 px-4 text-sm">
+                      <Link
+                        href={`/product/${encodeURIComponent(product.id)}`}
+                        className="px-3 py-2 rounded-xl border border-harar-accent/30 text-harar-accent text-sm font-semibold hover:bg-harar-accent/10 transition"
+                      >
+                        View
+                      </Link>
+                      <button onClick={async () => {
+                        if (!product.isActive || product.stock <= 0) {
+                          alert('This item is currently out of stock or unavailable.');
+                          return;
+                        }
+
+                        const numericProductId = Number(product.id);
+                        if (!Number.isInteger(numericProductId)) {
+                          alert('This item is a showcase preview and is not available for checkout yet.');
+                          return;
+                        }
+
+                        const added = await addToCart(product);
+                        if (!added) {
+                          alert('Unable to add this item to cart right now. Please refresh and try again.');
+                        }
+                      }} className="btn-secondary py-2 px-4 text-sm">
                         Add to Cart
                       </button>
-                      <button onClick={() => {
-                        addToCart(product);
-                        alert('Redirecting to checkout...');
-                        window.location.href = '/buyer';
+                      <button onClick={async () => {
+                        if (!product.isActive || product.stock <= 0) {
+                          alert('This item is currently out of stock or unavailable.');
+                          return;
+                        }
+
+                        const numericProductId = Number(product.id);
+                        if (!Number.isInteger(numericProductId)) {
+                          alert('This item is a showcase preview and is not available for checkout yet.');
+                          return;
+                        }
+
+                        const added = await addToCart(product);
+                        if (added) {
+                          router.push('/cart?step=checkout');
+                        } else {
+                          alert('Unable to add this item to cart right now. Please try another product or refresh and try again.');
+                        }
                       }} className="btn-primary py-2 px-4 text-sm">
                         Buy Now
                       </button>

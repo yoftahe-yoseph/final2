@@ -10,7 +10,7 @@ export function OrdersTab({ orders }: { orders: any[] }) {
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead>
-              <tr className="border-b border-harar-sand">
+              <tr className="dashboard-table-head">
                 <th className="text-left py-4 px-4 text-harar-brown font-semibold">Order ID</th>
                 <th className="text-left py-4 px-4 text-harar-brown font-semibold">Buyer</th>
                 <th className="text-left py-4 px-4 text-harar-brown font-semibold">Total</th>
@@ -21,7 +21,7 @@ export function OrdersTab({ orders }: { orders: any[] }) {
             </thead>
             <tbody>
               {orders.map((order) => (
-                <tr key={order.id} className="border-b border-harar-sand/50 hover:bg-harar-sand/20">
+                <tr key={order.id} className="dashboard-table-row">
                   <td className="py-4 px-4 font-medium text-harar-brown">{order.id}</td>
                   <td className="py-4 px-4">
                     <div>
@@ -59,7 +59,7 @@ export function OrdersTab({ orders }: { orders: any[] }) {
                   <td className="py-4 px-4">
                     <button
                       onClick={() => alert(`Buyer: ${order.buyerName}\nEmail: ${order.buyerEmail}\nPhone: ${order.buyerPhone}\nAddress: ${order.deliveryAddress}`)}
-                      className="px-3 py-1 text-xs font-semibold bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 transition"
+                      className="dashboard-action-btn"
                     >
                       View Details
                     </button>

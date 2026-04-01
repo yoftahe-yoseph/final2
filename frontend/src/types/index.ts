@@ -37,7 +37,7 @@ export interface Order {
   total: number;
   status: 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled';
   paymentStatus: 'pending' | 'paid' | 'failed';
-  paymentMethod: 'telebirr' | 'cbe' | 'bank' | 'cash';
+  paymentMethod: 'mpesa' | 'telebirr' | 'cbe' | 'bank' | 'cash';
   createdAt: string;
   deliveryAddress: string;
 }

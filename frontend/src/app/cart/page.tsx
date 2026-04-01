@@ -3,19 +3,26 @@
 import { motion } from 'framer-motion';
 import { Trash2, Plus, Minus, ArrowLeft, ShoppingBag, Check } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useCart } from '@/contexts/CartContext';
 import { formatCurrency, calculateDiscount } from '@/utils/helpers';
 import PaymentMethod from '@/components/ui/PaymentMethod';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 export default function CartPage() {
-  const { items, removeFromCart, updateQuantity, clearCart, total, itemCount } = useCart();
+  const { items, removeFromCart, updateQuantity, clearCart, total } = useCart();
   const [step, setStep] = useState<'cart' | 'review' | 'checkout' | 'confirmation'>('cart');
   const [paymentMethod, setPaymentMethod] = useState('');
   const [shippingInfo, setShippingInfo] = useState({ name: '', phone: '', address: '', city: '' });
   const [orderId, setOrderId] = useState('');
-  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  useEffect(() => {
+    const requestedStep = searchParams.get('step');
+    if (requestedStep === 'checkout' || requestedStep === 'review' || requestedStep === 'cart') {
+      setStep(requestedStep);
+    }
+  }, [searchParams]);
 
   const handleProceedToReview = () => {
     setStep('review');
@@ -25,14 +32,126 @@ export default function CartPage() {
     setStep('checkout');
   };
 
+  const checkMpesaPaymentStatus = async (orderId: number) => {
+    const maxAttempts = 20; // Check for up to 10 minutes
+    let attempts = 0;
+    
+    const checkStatus = async () => {
+      try {
+        const res = await fetch(`http://localhost:8000/api/orders/${orderId}`);
+        const orderData = await res.json();
+        
+        if (orderData.success && orderData.order) {
+          const order = orderData.order;
+          if (order.payment_status === 'paid') {
+            // Payment successful
+            alert('M-Pesa payment completed successfully! Your order is confirmed.');
+            window.dispatchEvent(new Event('orderCompleted'));
+            localStorage.setItem('orderCompleted', Date.now().toString());
+            return true;
+          } else if (order.payment_status === 'failed') {
+            // Payment failed
+            alert('M-Pesa payment failed. Please try again or contact support.');
+            return true;
+          }
+        }
+        
+        attempts++;
+        if (attempts < maxAttempts) {
+          // Check again in 30 seconds
+          setTimeout(checkStatus, 30000);
+        }
+        
+        return false;
+      } catch (error) {
+        console.error('Error checking payment status:', error);
+        attempts++;
+        if (attempts < maxAttempts) {
+          setTimeout(checkStatus, 30000);
+        }
+        return false;
+      }
+    };
+    
+    // Start checking after 30 seconds
+    setTimeout(checkStatus, 30000);
+  };
+
   const handlePlaceOrder = async () => {
     if (!paymentMethod || !shippingInfo.name || !shippingInfo.phone || !shippingInfo.address) {
       alert('Please fill all required fields');
       return;
     }
 
+    const invalidItems = items.filter((item) => !item.cartId || !Number.isInteger(Number(item.id)));
+    console.log('Cart items:', items);
+    console.log('Invalid items (non-numeric IDs):', invalidItems);
+    
+    if (invalidItems.length > 0) {
+      alert('Some items in your cart are showcase previews and cannot be ordered. Remove them, then place your order again.');
+      return;
+    }
+
+    const orderItems = items.map(item => ({
+      product_id: Number(item.id),
+      product_name: item.name,
+      quantity: item.quantity,
+      price: item.discount ? item.price * (1 - item.discount / 100) : item.price,
+    }));
+
+    console.log('Order items being created:', orderItems);
+
+    const orderTotal = orderItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+
+    type AvailabilityProduct = {
+      id: number | string;
+      is_active?: boolean;
+      stock?: number;
+    };
+
+    try {
+      const availabilityRes = await fetch('http://localhost:8000/api/products');
+      const availabilityData = await availabilityRes.json();
+      const availabilityList: AvailabilityProduct[] = Array.isArray(availabilityData)
+        ? availabilityData
+        : Array.isArray(availabilityData?.products)
+          ? availabilityData.products
+          : [];
+
+      const availabilityById = new Map<number, { isActive: boolean; stock: number }>();
+      availabilityList.forEach((product) => {
+        const productId = Number(product.id);
+        if (!Number.isInteger(productId)) return;
+
+        availabilityById.set(productId, {
+          isActive: Boolean(product.is_active),
+          stock: Number(product.stock ?? 0),
+        });
+      });
+
+      const unavailableItems = items.filter((item) => {
+        const latest = availabilityById.get(Number(item.id));
+        if (!latest) return true;
+        if (!latest.isActive) return true;
+        return latest.stock < item.quantity;
+      });
+
+      if (unavailableItems.length > 0) {
+        unavailableItems.forEach((item) => removeFromCart(item.id));
+        const names = unavailableItems.map((item) => item.name).join(', ');
+        alert(`Some products became unavailable and were removed from your cart: ${names}. Please review your cart and place the order again.`);
+        return;
+      }
+    } catch (availabilityError) {
+      console.error('Availability check failed:', availabilityError);
+      alert('Could not verify product availability. Please try again.');
+      return;
+    }
+
     try {
       const currentUser = JSON.parse(localStorage.getItem('currentUser') || '{}');
+      console.log('Current user from localStorage:', currentUser);
+      
       if (!currentUser.id) {
         alert('Please log in to place an order');
         return;
@@ -41,17 +160,14 @@ export default function CartPage() {
       const orderData = {
         buyer_id: currentUser.id,
         buyer_name: shippingInfo.name,
-        total,
+        total: orderTotal,
         status: 'pending',
         payment_method: paymentMethod,
         delivery_address: shippingInfo.address,
-        order_items: items.map(item => ({
-          product_id: item.id,
-          product_name: item.name,
-          quantity: item.quantity,
-          price: item.discount ? item.price * (1 - item.discount / 100) : item.price,
-        })),
+        order_items: orderItems,
       };
+
+      console.log('Order data being sent:', JSON.stringify(orderData, null, 2));
 
       const res = await fetch('http://localhost:8000/api/orders', {
         method: 'POST',
@@ -60,13 +176,97 @@ export default function CartPage() {
       });
 
       const data = await res.json();
+      
+      console.log('API response:', JSON.stringify(data, null, 2));
+      console.log('Response status:', res.status);
+      console.log('Response headers:', Object.fromEntries(res.headers.entries()));
 
       if (data.success) {
-        setOrderId(data.order?.order_number || 'ORD-' + Date.now());
-        setStep('confirmation');
-        clearCart();
+        // Handle payment based on method
+        if (paymentMethod === 'mpesa') {
+          const mpesaRes = await fetch('http://localhost:8000/api/payments/mpesa/stk-push', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              phone_number: shippingInfo.phone,
+              amount: orderTotal,
+              order_id: data.order?.id,
+              account_reference: data.order?.order_number,
+              transaction_desc: `Payment for ${data.order?.order_number || 'order'}`,
+            }),
+          });
+
+          const mpesaData = await mpesaRes.json();
+          if (!mpesaRes.ok || !mpesaData.success) {
+              const backendReason = mpesaData?.error || mpesaData?.message || 'Unknown payment error.';
+              const isConfigError =
+                mpesaData?.code === 'MPESA_NOT_CONFIGURED' ||
+                String(backendReason).toLowerCase().includes('not configured');
+
+              if (isConfigError) {
+                alert(
+                  'Order created (#' +
+                    data.order?.order_number +
+                    '), but payment is pending because M-Pesa is not configured on this server. Please ask an admin to set MPESA_* environment variables, then retry payment for this order.'
+                );
+              } else {
+                alert(
+                  'Order created (#' +
+                    data.order?.order_number +
+                    '), but M-Pesa initiation failed: ' +
+                    backendReason
+                );
+              }
+              // Don't proceed to confirmation on payment failure
+              return;
+          } else {
+            alert('M-Pesa prompt sent. Complete payment on your phone to finalize this order.');
+            // Show confirmation but note payment is pending
+            setOrderId(data.order?.order_number || 'ORD-' + Date.now());
+            setStep('confirmation');
+            clearCart();
+            
+            // Start checking payment status
+            if (data.order?.id) {
+              checkMpesaPaymentStatus(data.order.id);
+            }
+          }
+        } else if (paymentMethod === 'cash') {
+          // Cash on delivery - immediately confirm order
+          alert('Order placed successfully! You will pay cash on delivery.');
+          setOrderId(data.order?.order_number || 'ORD-' + Date.now());
+          setStep('confirmation');
+          clearCart();
+          
+          // Trigger order completion event
+          window.dispatchEvent(new Event('orderCompleted'));
+          localStorage.setItem('orderCompleted', Date.now().toString());
+        } else if (paymentMethod === 'bank') {
+          // Bank transfer - show instructions
+          alert('Order placed! Please transfer the amount to our bank account and reference order #' + (data.order?.order_number || 'ORD-' + Date.now()));
+          setOrderId(data.order?.order_number || 'ORD-' + Date.now());
+          setStep('confirmation');
+          clearCart();
+          
+          // Trigger order completion event
+          window.dispatchEvent(new Event('orderCompleted'));
+          localStorage.setItem('orderCompleted', Date.now().toString());
+        } else {
+          // Other payment methods (telebirr, cbe) - show pending message
+          alert('Order placed! Payment processing for ' + paymentMethod.toUpperCase() + ' will be completed soon.');
+          setOrderId(data.order?.order_number || 'ORD-' + Date.now());
+          setStep('confirmation');
+          clearCart();
+          
+          // Trigger order completion event
+          window.dispatchEvent(new Event('orderCompleted'));
+          localStorage.setItem('orderCompleted', Date.now().toString());
+        }
       } else {
-        alert('Failed to place order: ' + (data.message || 'Unknown error'));
+        console.error('Order creation failed:', data);
+        const errorMessage = data.message || data.error || 'Unknown error';
+        const errorDetails = data.errors ? JSON.stringify(data.errors) : '';
+        alert('Failed to place order: ' + errorMessage + (errorDetails ? '\nDetails: ' + errorDetails : ''));
       }
     } catch (err) {
       console.error('Order error:', err);
@@ -91,17 +291,40 @@ export default function CartPage() {
     return (
       <div className="min-h-screen bg-harar-cream flex items-center justify-center p-4">
         <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="card max-w-md text-center">
-          <div className="bg-green-100 rounded-full w-16 h-16 flex items-center justify-center mx-auto mb-4">
+          <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <Check className="h-8 w-8 text-green-600" />
           </div>
-          <h2 className="text-2xl font-bold text-harar-brown mb-2">Order Confirmed!</h2>
-          <p className="text-harar-brown/70 mb-4">Your order has been placed successfully</p>
-          <div className="bg-harar-sand/30 rounded-lg p-4 mb-6">
+          <h1 className="text-2xl font-bold text-harar-brown mb-2">Order Placed Successfully!</h1>
+          <div className="mb-6">
             <p className="text-sm text-harar-brown/60">Order ID</p>
             <p className="text-xl font-bold text-harar-brown">{orderId}</p>
           </div>
-          <p className="text-sm text-harar-brown/70 mb-6">You will receive a confirmation email shortly with tracking information.</p>
-          <Link href="/buyer" className="btn-primary w-full">Continue Shopping</Link>
+          <p className="text-sm text-harar-brown/70 mb-6">
+            Thank you for your order! You will receive a confirmation email shortly with tracking information.
+            {paymentMethod === 'mpesa' && ' Please complete the M-Pesa payment on your phone.'}
+            {paymentMethod === 'cash' && ' You will pay cash on delivery.'}
+            {paymentMethod === 'bank' && ' Please complete the bank transfer using your order number as reference.'}
+          </p>
+          
+          <div className="space-y-3">
+            <Link href="/buyer" className="btn-primary w-full">
+              View Order History
+            </Link>
+            <Link href="/marketplace" className="btn-secondary w-full">
+              Continue Shopping
+            </Link>
+          </div>
+          
+          <div className="mt-6 p-4 bg-blue-50 rounded-lg">
+            <p className="text-sm text-blue-800">
+              <strong>Next Steps:</strong><br/>
+              1. Check your email for order confirmation<br/>
+              {paymentMethod === 'mpesa' && '2. Complete M-Pesa payment on your phone<br/>'}
+              {paymentMethod === 'cash' && '2. Prepare cash for delivery<br/>'}
+              {paymentMethod === 'bank' && '2. Transfer amount to our bank account<br/>'}
+              3. Track your order status in your dashboard
+            </p>
+          </div>
         </motion.div>
       </div>
     );

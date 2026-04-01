@@ -133,7 +133,7 @@ export default function ArtisanContent() {
 
   return (
     <div className="min-h-screen bg-harar-cream">
-      <div className="fixed left-0 top-0 h-full w-64 bg-transparent shadow-lg z-50">
+      <div className="fixed left-0 top-0 h-full w-64 dashboard-sidebar z-50">
         <div className="p-6">
           <h2 className="text-2xl font-bold text-harar-brown mb-2">Artisan Portal</h2>
           <p className="text-sm text-harar-brown/60">{userName}</p>
@@ -151,11 +151,7 @@ export default function ArtisanContent() {
             <button
               key={item.id}
               onClick={() => setActiveTab(item.id as any)}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl mb-2 transition-all ${
-                activeTab === item.id
-                  ? 'bg-harar-gold text-white'
-                  : 'text-harar-brown hover:bg-harar-sand'
-              }`}
+              className={`dashboard-nav-item ${activeTab === item.id ? 'dashboard-nav-item-active' : ''}`}
             >
               <item.icon className="h-5 w-5" />
               {item.label}
@@ -164,7 +160,7 @@ export default function ArtisanContent() {
         </nav>
 
         <div className="absolute bottom-6 left-4 right-4">
-          <Link href="/" className="flex items-center gap-3 px-4 py-3 text-harar-brown hover:bg-harar-sand rounded-xl transition-all">
+          <Link href="/" className="dashboard-sidebar-link">
             <LogOut className="h-5 w-5" />
             Logout
           </Link>
@@ -214,7 +210,7 @@ export default function ArtisanContent() {
                   <div className="overflow-x-auto">
                     <table className="w-full">
                       <thead>
-                        <tr className="border-b border-harar-sand">
+                        <tr className="dashboard-table-head">
                           <th className="text-left py-4 px-4 text-harar-brown font-semibold">Product</th>
                           <th className="text-left py-4 px-4 text-harar-brown font-semibold">Category</th>
                           <th className="text-left py-4 px-4 text-harar-brown font-semibold">Price</th>
@@ -225,7 +221,7 @@ export default function ArtisanContent() {
                       </thead>
                       <tbody>
                         {artisanProducts.map((product) => (
-                          <tr key={product.id} className="border-b border-harar-sand/50 hover:bg-harar-sand/20">
+                          <tr key={product.id} className="dashboard-table-row">
                             <td className="py-4 px-4">
                               <div className="flex items-center gap-3">
                                 <img src={product.images?.[0]} alt={product.name} className="w-12 h-12 rounded-lg object-cover" />
@@ -244,8 +240,8 @@ export default function ArtisanContent() {
                             </td>
                             <td className="py-4 px-4">
                               <div className="flex items-center gap-2">
-                                <button onClick={() => { setEditingProduct(product); setShowEditProductModal(true); }} className="p-2 hover:bg-harar-sand rounded-lg transition">
-                                  <Edit className="h-4 w-4 text-harar-brown" />
+                                <button onClick={() => { setEditingProduct(product); setShowEditProductModal(true); }} className="dashboard-icon-btn">
+                                  <Edit className="h-4 w-4 text-harar-accent" />
                                 </button>
                               </div>
                             </td>
@@ -272,7 +268,7 @@ export default function ArtisanContent() {
                   <div className="overflow-x-auto">
                     <table className="w-full">
                       <thead>
-                        <tr className="border-b border-harar-sand">
+                        <tr className="dashboard-table-head">
                           <th className="text-left py-4 px-4 text-harar-brown font-semibold">Order ID</th>
                           <th className="text-left py-4 px-4 text-harar-brown font-semibold">Customer</th>
                           <th className="text-left py-4 px-4 text-harar-brown font-semibold">Total</th>
@@ -282,7 +278,7 @@ export default function ArtisanContent() {
                       </thead>
                       <tbody>
                         {artisanOrders.map((order) => (
-                          <tr key={order.id} className="border-b border-harar-sand/50 hover:bg-harar-sand/20">
+                          <tr key={order.id} className="dashboard-table-row">
                             <td className="py-4 px-4 font-medium text-harar-brown">{order.id}</td>
                             <td className="py-4 px-4 text-harar-brown/70">{order.buyerName}</td>
                             <td className="py-4 px-4 text-harar-brown font-semibold">{formatCurrency(order.total)}</td>
@@ -318,7 +314,7 @@ export default function ArtisanContent() {
                 ) : (
                   <div className="space-y-4">
                     {auctionRequests.map((auction) => (
-                      <div key={auction.id} className="border border-harar-sand rounded-lg p-4 flex items-center justify-between">
+                      <div key={auction.id} className="border border-harar-accent/25 rounded-lg p-4 flex items-center justify-between">
                         <div>
                           <p className="font-semibold text-harar-brown">{auction.product}</p>
                           <p className="text-sm text-harar-brown/60">Starting Bid: {formatCurrency(auction.startingBid)}</p>
@@ -346,17 +342,17 @@ export default function ArtisanContent() {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
                 <div className="card">
                   <p className="text-sm text-harar-brown/60 mb-2">Total Earnings</p>
-                  <p className="text-3xl font-bold text-harar-gold">{formatCurrency(totalEarnings)}</p>
+                  <p className="text-3xl font-bold text-harar-accent">{formatCurrency(totalEarnings)}</p>
                   <p className="text-xs text-harar-brown/50 mt-2">From {artisanOrders.length} orders</p>
                 </div>
                 <div className="card">
                   <p className="text-sm text-harar-brown/60 mb-2">Monthly Average</p>
-                  <p className="text-3xl font-bold text-harar-gold">{formatCurrency(monthlyEarnings)}</p>
+                  <p className="text-3xl font-bold text-harar-accent">{formatCurrency(monthlyEarnings)}</p>
                   <p className="text-xs text-harar-brown/50 mt-2">Average per month</p>
                 </div>
                 <div className="card">
                   <p className="text-sm text-harar-brown/60 mb-2">Avg. Rating</p>
-                  <p className="text-3xl font-bold text-harar-gold">4.8</p>
+                  <p className="text-3xl font-bold text-harar-accent">4.8</p>
                   <p className="text-xs text-harar-brown/50 mt-2">Based on customer feedback</p>
                 </div>
               </div>
@@ -369,9 +365,9 @@ export default function ArtisanContent() {
                   ) : (
                     <div className="space-y-3">
                       {bestSellingProducts.map((product, idx) => (
-                        <div key={product.id} className="flex items-center justify-between pb-3 border-b border-harar-sand/30">
+                        <div key={product.id} className="flex items-center justify-between pb-3 border-b border-harar-accent/20">
                           <div className="flex items-center gap-3">
-                            <span className="text-sm font-bold text-harar-gold">#{idx + 1}</span>
+                            <span className="text-sm font-bold text-harar-accent">#{idx + 1}</span>
                             <div>
                               <p className="font-medium text-harar-brown">{product.name}</p>
                               <p className="text-xs text-harar-brown/60">{product.category}</p>
@@ -379,7 +375,7 @@ export default function ArtisanContent() {
                           </div>
                           <div className="text-right">
                             <p className="font-semibold text-harar-brown">{product.sales} sales</p>
-                            <p className="text-xs text-harar-gold">{formatCurrency(product.price)}</p>
+                            <p className="text-xs text-harar-accent">{formatCurrency(product.price)}</p>
                           </div>
                         </div>
                       ))}
@@ -391,12 +387,12 @@ export default function ArtisanContent() {
                   <h3 className="text-xl font-semibold text-harar-brown mb-4">Customer Feedback</h3>
                   <div className="space-y-3">
                     {customerFeedback.map((feedback) => (
-                      <div key={feedback.id} className="pb-3 border-b border-harar-sand/30">
+                      <div key={feedback.id} className="pb-3 border-b border-harar-accent/20">
                         <div className="flex items-center justify-between mb-2">
                           <p className="font-medium text-harar-brown">{feedback.customer}</p>
                           <div className="flex gap-1">
                             {[...Array(feedback.rating)].map((_, i) => (
-                              <Star key={i} className="h-4 w-4 fill-harar-gold text-harar-gold" />
+                              <Star key={i} className="h-4 w-4 fill-harar-accent text-harar-accent" />
                             ))}
                           </div>
                         </div>
@@ -459,9 +455,9 @@ export default function ArtisanContent() {
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setShowProfileModal(false)} className="fixed inset-0 bg-black/50 z-50 backdrop-blur-sm" />
             <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="fixed inset-0 z-50 flex items-center justify-center p-4">
               <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-                <div className="sticky top-0 bg-white border-b border-harar-sand px-6 py-4 flex items-center justify-between">
+                <div className="dashboard-modal-header">
                   <h2 className="text-2xl font-bold text-harar-brown">Update Profile</h2>
-                  <button onClick={() => setShowProfileModal(false)} className="p-2 hover:bg-harar-sand rounded-lg transition">
+                  <button onClick={() => setShowProfileModal(false)} className="dashboard-icon-btn">
                     <X className="h-6 w-6 text-harar-brown" />
                   </button>
                 </div>

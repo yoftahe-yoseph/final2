@@ -3,15 +3,18 @@
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { ShoppingBag, Users, TrendingUp, Star, MapPin, Heart, Menu, X } from 'lucide-react';
-import { mockProducts } from '@/mock-data/products';
-import { formatCurrency, calculateDiscount } from '@/utils/helpers';
-import { useProducts } from '@/contexts/ProductContext';
+import { formatCurrency } from '@/utils/helpers';
 import { useState } from 'react';
+import { useProducts } from '@/contexts/ProductContext';
 
 export default function Home() {
-  const { products } = useProducts();
-  const featuredProducts = products.slice(0, 3);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { products } = useProducts();
+
+  const latestProducts = [...products]
+    .filter((product) => product.isActive)
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .slice(0, 9);
 
   return (
     <div className="min-h-screen">
@@ -89,14 +92,7 @@ export default function Home() {
 
       {/* Hero Section */}
       <section className="relative bg-gradient-to-br from-harar-sand via-harar-cream to-harar-clay py-20 overflow-hidden">
-        <div className="absolute inset-0">
-          <img 
-            src="/istockphoto-1459429078-612x612.jpg" 
-            alt="Harar crafts" 
-            className="w-full h-full object-cover opacity-60"
-          />
-          <div className="absolute inset-0 bg-black/30"></div>
-        </div>
+        <div className="absolute inset-0 bg-gradient-to-br from-harar-sand/20 via-harar-cream/30 to-harar-clay/20"></div>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -147,12 +143,12 @@ export default function Home() {
       <section className="py-20 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-12">
-            <h2 className="text-4xl font-bold text-harar-brown mb-4">Featured Artisan Works</h2>
-            <p className="text-harar-brown/70 text-lg">Handpicked treasures from our talented artisans</p>
+            <h2 className="text-4xl font-bold text-harar-brown mb-4">Artisan Product Gallery</h2>
+            <p className="text-harar-brown/70 text-lg">Newest artisan uploads appear first for buyers</p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {featuredProducts.map((product, index) => (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
+            {latestProducts.map((product, index) => (
               <motion.div
                 key={product.id}
                 initial={{ opacity: 0, y: 20 }}
@@ -162,25 +158,28 @@ export default function Home() {
               >
                 <div className="relative overflow-hidden rounded-xl mb-4">
                   <img
-                    src={product.images[0]}
+                    src={product.images?.[0]}
                     alt={product.name}
                     className="w-full h-64 object-cover transition-transform duration-300 group-hover:scale-110"
+                    loading="lazy"
                   />
-                  {product.discount && (
-                    <div className="absolute top-4 right-4 bg-harar-rust text-white px-3 py-1 rounded-full text-sm font-semibold">
-                      -{product.discount}%
-                    </div>
-                  )}
-                  <button className="absolute top-4 left-4 bg-white p-2 rounded-full shadow-lg opacity-0 group-hover:opacity-100 transition-opacity">
+                  <span className="absolute top-4 right-4 bg-harar-accent text-white px-3 py-1 rounded-full text-xs font-semibold">
+                    {product.category}
+                  </span>
+                  <button className="absolute top-4 left-4 bg-white p-2 rounded-full shadow-lg opacity-0 group-hover:opacity-100 transition-opacity" aria-label="Save product">
                     <Heart className="h-5 w-5 text-harar-gold" />
                   </button>
                 </div>
 
                 <h3 className="text-xl font-semibold text-harar-brown mb-2">{product.name}</h3>
+
+                <p className="text-harar-brown/70 text-sm mb-3 min-h-[40px]">
+                  {product.description}
+                </p>
                 
                 <div className="flex items-center gap-2 mb-3">
                   <MapPin className="h-4 w-4 text-harar-clay" />
-                  <span className="text-sm text-harar-brown/70">{product.artisanLocation}</span>
+                  <span className="text-sm text-harar-brown/70">{product.artisanName} - {product.artisanLocation}</span>
                 </div>
 
                 <div className="flex items-center gap-1 mb-3">
@@ -194,29 +193,16 @@ export default function Home() {
                       }`}
                     />
                   ))}
-                  <span className="text-sm text-harar-brown/70 ml-2">({product.reviews})</span>
+                  <span className="text-sm text-harar-brown/70 ml-2">({product.reviews} reviews)</span>
                 </div>
 
                 <div className="flex items-center justify-between">
-                  <div>
-                    {product.discount ? (
-                      <div className="flex items-center gap-2">
-                        <span className="text-2xl font-bold text-harar-gold">
-                          {formatCurrency(calculateDiscount(product.price, product.discount))}
-                        </span>
-                        <span className="text-sm text-gray-400 line-through">
-                          {formatCurrency(product.price)}
-                        </span>
-                      </div>
-                    ) : (
-                      <span className="text-2xl font-bold text-harar-gold">
-                        {formatCurrency(product.price)}
-                      </span>
-                    )}
-                  </div>
-                  <button className="btn-primary py-2 px-4 text-sm">
+                  <span className="text-2xl font-bold text-harar-accent">
+                    {formatCurrency(product.price)}
+                  </span>
+                  <Link href={`/product/${encodeURIComponent(product.id)}`} className="btn-primary py-2 px-4 text-sm">
                     View Details
-                  </button>
+                  </Link>
                 </div>
               </motion.div>
             ))}

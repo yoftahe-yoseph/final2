@@ -12,6 +12,7 @@ export default function PaymentMethod({ onSelect }: PaymentMethodProps) {
   const [selected, setSelected] = useState('');
 
   const methods = [
+    { id: 'mpesa', name: 'M-Pesa', icon: Smartphone, color: 'bg-emerald-600' },
     { id: 'telebirr', name: 'Telebirr', icon: Smartphone, color: 'bg-blue-500' },
     { id: 'cbe', name: 'CBE Birr', icon: Building, color: 'bg-green-600' },
     { id: 'bank', name: 'Bank Transfer', icon: CreditCard, color: 'bg-purple-600' },
